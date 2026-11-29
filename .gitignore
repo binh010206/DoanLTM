@@ -1,0 +1,20 @@
+# Bỏ qua các tệp bài tập môn khác nằm chung thư mục gốc
+NiX*
+nix_*
+
+# Java build artifacts
+**/build/
+**/out/
+**/target/
+**/*.class
+**/*.log
+
+# Môi trường & khóa tạm Office / IDE
+.env
+.env.*
+~$*
+*.tmp
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
