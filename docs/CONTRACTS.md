@@ -32,7 +32,8 @@
 ## 2. Hợp đồng Giao thức Tầng Ứng dụng qua TCP Socket (`:8080`)
 
 - **Transport**: TCP hướng kết nối, mã hóa `UTF-8`, mỗi bản tin kết thúc bằng ký tự xuống dòng `\n` (`LF`).
-- **Cổng lắng nghe của `TCPGateway`**: `8080` (mô hình Blocking I/O, **1 `Thread` độc lập cho mỗi kết nối `Socket`**).
+- **Cổng lắng nghe của `TCPGateway`**: `8080` (mô hình Blocking I/O, **1 `Thread` độc lập cho mỗi kết nối `Socket`**, bật `TCP KeepAlive`).
+- **Giới hạn khung dòng an toàn (`MAX_LINE_LENGTH = 128` ký tự)**: Để chống tấn công làm tràn bộ nhớ đệm khi luồng byte không có ký tự ngắt dòng `\n`, nếu một dòng vượt quá `128` ký tự trước khi gặp `\n`, `TCPGateway` trả `INVALID_FORMAT\n` và đóng ngay kết nối `Socket` đó.
 - **Định dạng UID hợp lệ tại Gateway**: chuỗi Hex khớp biểu thức chính quy `[0-9A-Fa-f]{8,20}`, được chuẩn hóa `toUpperCase(Locale.ROOT)` trước khi gọi RMI.
 
 | Chiều | Cú pháp gói tin | Phản hồi TCP từ `TCPGateway` | Quy tắc bắt buộc |
@@ -55,9 +56,12 @@
   public interface ParkingService extends Remote {
       String processRequest(String action, String cardID) throws RemoteException;
       void updateSlotStatus(boolean slot1, boolean slot2, boolean slot3) throws RemoteException;
+      // Mở rộng tương thích ngược cho RMI Client thứ 2 (Trạm Giám sát Desktop JavaFX 21 3D - ClientFX):
+      ParkingSnapshot getSnapshot() throws RemoteException;
+      void resetParkingState() throws RemoteException;
   }
   ```
-  *(Lưu ý: Nếu giai đoạn mở rộng 3D cần lấy snapshot trạng thái qua RMI, chỉ được **thêm phương thức mới** như `getSnapshot()`, tuyệt đối không đổi chữ ký 2 phương thức gốc).*
+  *(Bắt buộc giữ nguyên chữ ký 2 phương thức gốc `processRequest` và `updateSlotStatus`; `ParkingDashboard.java` Java Swing gốc giữ nguyên 100% để khớp Báo cáo `.docx` & Slide `.pptx`, còn `ClientFX.ParkingFXApp` kết nối độc lập như một RMI Client từ xa qua `:1099` và TCP Simulator qua `:8080`).*
 - **Cơ chế Đồng bộ Miền găng (`Server.ParkingServiceImpl`)**:
   - `processRequest`, `updateSlotStatus`, `resetCards` đều phải giữ khóa đồng bộ (`synchronized`) trên cùng instance `ParkingServiceImpl` để tuần tự hóa kiểm tra và cập nhật giữa các luồng `RMI TCP Connection`.
   - Điều kiện từ chối vào bãi:

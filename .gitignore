@@ -1,6 +1,7 @@
-# Bỏ qua các tệp bài tập môn khác nằm chung thư mục gốc
+# Bỏ qua các tệp bài tập môn khác và báo cáo mẫu tham khảo ở thư mục gốc
 NiX*
 nix_*
+Bao_cao_do_an_Lap_trinh_mang_FamilyGuard*.docx
 
 # Java build artifacts
 **/build/

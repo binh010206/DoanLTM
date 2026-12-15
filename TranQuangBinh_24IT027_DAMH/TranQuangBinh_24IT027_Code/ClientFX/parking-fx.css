@@ -1,0 +1,442 @@
+/* ==========================================================================
+ * VKU SMART PARKING — JAVAFX 21 ENTERPRISE THEME (LIGHT & DARK MODE)
+ * Phong cách thiết kế: Enterprise Clean Dashboard (Sidebar Navy + Surface #F4F7FB)
+ * ========================================================================== */
+
+.root-shell {
+    -fx-font-family: "Segoe UI", "Inter", system-ui, sans-serif;
+    -fx-background-color: #F3F6FB;
+}
+
+/* ==================== SIDEBAR TRÁI (NAVY ĐẬM CHUẨN ENTERPRISE) ==================== */
+.sidebar {
+    -fx-background-color: linear-gradient(to bottom, #0B162C, #0F1E3A);
+    -fx-padding: 18 14 16 14;
+    -fx-border-color: rgba(255, 255, 255, 0.07);
+    -fx-border-width: 0 1 0 0;
+}
+
+.brand-logo {
+    -fx-background-color: linear-gradient(to bottom right, #2563EB, #1D4ED8);
+    -fx-background-radius: 11;
+    -fx-effect: dropshadow(gaussian, rgba(37, 99, 235, 0.45), 10, 0.2, 0, 2);
+}
+
+.brand-title {
+    -fx-text-fill: #F8FAFC;
+    -fx-font-size: 15.5px;
+    -fx-font-weight: 800;
+}
+
+.brand-badge {
+    -fx-background-color: rgba(56, 189, 248, 0.18);
+    -fx-text-fill: #7DD3FC;
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-padding: 2 7 2 7;
+    -fx-background-radius: 6;
+    -fx-border-color: rgba(56, 189, 248, 0.35);
+    -fx-border-radius: 6;
+}
+
+.sidebar-section-label {
+    -fx-text-fill: #64748B;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 10 8 4 8;
+}
+
+.nav-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 12.8px;
+    -fx-font-weight: 600;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 10 12 10 12;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+}
+
+.nav-btn:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.07);
+    -fx-text-fill: #FFFFFF;
+}
+
+.nav-btn-active {
+    -fx-background-color: rgba(37, 99, 235, 0.24);
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: 700;
+    -fx-border-color: rgba(96, 165, 250, 0.42);
+    -fx-border-radius: 10;
+}
+
+.nav-count-badge {
+    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-text-fill: #E2E8F0;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 1 7 1 7;
+    -fx-background-radius: 999;
+}
+
+.sidebar-status-box {
+    -fx-background-color: rgba(15, 23, 42, 0.65);
+    -fx-background-radius: 11;
+    -fx-border-color: rgba(148, 163, 184, 0.16);
+    -fx-border-radius: 11;
+    -fx-padding: 10 12 10 12;
+}
+
+.sidebar-status-text {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 11px;
+}
+
+/* ==================== TOPBAR ==================== */
+.topbar {
+    -fx-background-color: #FFFFFF;
+    -fx-padding: 10 20 10 20;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+}
+
+.breadcrumb-muted {
+    -fx-text-fill: #64748B;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.breadcrumb-active {
+    -fx-text-fill: #0F172A;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: 700;
+}
+
+.pill-clock {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-padding: 5 13 5 13;
+    -fx-text-fill: #334155;
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+}
+
+.pill-role {
+    -fx-background-color: #0F1D3A;
+    -fx-background-radius: 999;
+    -fx-padding: 5 12 5 12;
+}
+
+.pill-role-text {
+    -fx-text-fill: #F8FAFC;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 700;
+}
+
+.pill-role-tag {
+    -fx-background-color: #EA580C;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10px;
+    -fx-font-weight: 800;
+    -fx-padding: 1 6 1 6;
+    -fx-background-radius: 5;
+}
+
+/* ==================== CARDS & KPI ==================== */
+.surface-card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 14;
+    -fx-border-color: #E3E8F0;
+    -fx-border-radius: 14;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.045), 14, 0.12, 0, 3);
+}
+
+.kpi-title {
+    -fx-text-fill: #475569;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+}
+
+.kpi-value-green {
+    -fx-text-fill: #059669;
+    -fx-font-size: 29px;
+    -fx-font-weight: 800;
+}
+
+.kpi-value-dark {
+    -fx-text-fill: #0F172A;
+    -fx-font-size: 29px;
+    -fx-font-weight: 800;
+}
+
+.kpi-value-blue {
+    -fx-text-fill: #0284C7;
+    -fx-font-size: 29px;
+    -fx-font-weight: 800;
+}
+
+.kpi-sub {
+    -fx-text-fill: #64748B;
+    -fx-font-size: 11.5px;
+}
+
+.card-heading {
+    -fx-text-fill: #0F172A;
+    -fx-font-size: 14.5px;
+    -fx-font-weight: 800;
+}
+
+.card-subtitle {
+    -fx-text-fill: #64748B;
+    -fx-font-size: 11.5px;
+}
+
+/* ==================== BUTTONS & CHIPS ==================== */
+.btn-outline {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-text-fill: #1E293B;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+
+.btn-outline:hover {
+    -fx-background-color: #F1F5F9;
+    -fx-border-color: #94A3B8;
+}
+
+.btn-chip {
+    -fx-background-color: #F1F5F9;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-text-fill: #475569;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 5 11 5 11;
+    -fx-cursor: hand;
+}
+
+.btn-chip:hover {
+    -fx-background-color: #E2E8F0;
+}
+
+.btn-chip-active {
+    -fx-background-color: #0F1D3A;
+    -fx-border-color: #0F1D3A;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 700;
+    -fx-padding: 5 11 5 11;
+    -fx-cursor: hand;
+}
+
+.btn-primary-green {
+    -fx-background-color: linear-gradient(to bottom, #10B981, #059669);
+    -fx-background-radius: 9;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 12px;
+    -fx-font-weight: 800;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.btn-primary-green:hover {
+    -fx-background-color: #047857;
+}
+
+.btn-primary-blue {
+    -fx-background-color: linear-gradient(to bottom, #0EA5E9, #0284C7);
+    -fx-background-radius: 9;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 12px;
+    -fx-font-weight: 800;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.btn-primary-blue:hover {
+    -fx-background-color: #0369A1;
+}
+
+.btn-race-fire {
+    -fx-background-color: linear-gradient(to right, #E11D48, #EA580C);
+    -fx-background-radius: 10;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 800;
+    -fx-padding: 9 16 9 16;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(234, 88, 12, 0.35), 10, 0.15, 0, 2);
+}
+
+.btn-race-fire:hover {
+    -fx-background-color: linear-gradient(to right, #BE123C, #C2410C);
+}
+
+.btn-danger-soft {
+    -fx-background-color: #FEF2F2;
+    -fx-border-color: #FECACA;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-text-fill: #DC2626;
+    -fx-font-size: 12px;
+    -fx-font-weight: 700;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+
+.btn-danger-soft:hover {
+    -fx-background-color: #FEE2E2;
+}
+
+.badge-scale-green {
+    -fx-background-color: #ECFDF5;
+    -fx-border-color: #A7F3D0;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-text-fill: #047857;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-padding: 3 10 3 10;
+}
+
+.badge-gate-closed {
+    -fx-background-color: #F1F5F9;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-text-fill: #475569;
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-padding: 3 10 3 10;
+}
+
+.badge-gate-open {
+    -fx-background-color: #DCFCE7;
+    -fx-border-color: #86EFAC;
+    -fx-border-radius: 999;
+    -fx-background-radius: 999;
+    -fx-text-fill: #15803D;
+    -fx-font-size: 11px;
+    -fx-font-weight: 800;
+    -fx-padding: 3 10 3 10;
+}
+
+.gate-dropzone {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 10 12 10 12;
+}
+
+.uid-input {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 6 10 6 10;
+    -fx-font-family: "Consolas", monospace;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #0F172A;
+}
+
+.canvas-hint-pill {
+    -fx-background-color: rgba(15, 23, 42, 0.82);
+    -fx-background-radius: 999;
+    -fx-padding: 6 16 6 16;
+    -fx-text-fill: #F1F5F9;
+    -fx-font-size: 11.2px;
+    -fx-font-weight: 600;
+}
+
+/* ==================== DARK MODE OVERRIDES ==================== */
+.dark-theme.root-shell {
+    -fx-background-color: #09101F;
+}
+
+.dark-theme .topbar {
+    -fx-background-color: #111B2E;
+    -fx-border-color: #1E293B;
+}
+
+.dark-theme .breadcrumb-muted {
+    -fx-text-fill: #94A3B8;
+}
+
+.dark-theme .breadcrumb-active {
+    -fx-text-fill: #F8FAFC;
+}
+
+.dark-theme .pill-clock {
+    -fx-background-color: #17233B;
+    -fx-border-color: #283754;
+    -fx-text-fill: #E2E8F0;
+}
+
+.dark-theme .surface-card {
+    -fx-background-color: #111B2E;
+    -fx-border-color: #1F2E4A;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 16, 0.15, 0, 4);
+}
+
+.dark-theme .kpi-title,
+.dark-theme .card-subtitle,
+.dark-theme .kpi-sub {
+    -fx-text-fill: #94A3B8;
+}
+
+.dark-theme .kpi-value-dark,
+.dark-theme .card-heading {
+    -fx-text-fill: #F8FAFC;
+}
+
+.dark-theme .kpi-value-green {
+    -fx-text-fill: #34D399;
+}
+
+.dark-theme .kpi-value-blue {
+    -fx-text-fill: #38BDF8;
+}
+
+.dark-theme .gate-dropzone {
+    -fx-background-color: #0D1526;
+    -fx-border-color: #233250;
+}
+
+.dark-theme .btn-outline,
+.dark-theme .btn-chip {
+    -fx-background-color: #17233B;
+    -fx-border-color: #2B3B5C;
+    -fx-text-fill: #E2E8F0;
+}
+
+.dark-theme .btn-chip-active {
+    -fx-background-color: #2563EB;
+    -fx-border-color: #3B82F6;
+    -fx-text-fill: #FFFFFF;
+}
+
+.dark-theme .uid-input {
+    -fx-background-color: #0B1221;
+    -fx-border-color: #2B3B5C;
+    -fx-text-fill: #F8FAFC;
+}
+
+.dark-theme .badge-gate-closed {
+    -fx-background-color: #1E293B;
+    -fx-border-color: #334155;
+    -fx-text-fill: #CBD5E1;
+}
