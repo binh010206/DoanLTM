@@ -70,7 +70,9 @@ const unsigned long PING_GAP_MS = 6;           // khoảng nghỉ ngắn giữa 
 bool lastSlotStatus[3] = {false, false, false};
 long lastDistance[3] = {NO_ECHO_DISTANCE, NO_ECHO_DISTANCE, NO_ECHO_DISTANCE};
 unsigned long lastUpdateTime = 0;
-const unsigned long STATUS_INTERVAL_MS = 5000;
+unsigned long lastHeartbeatTime = 0;
+const unsigned long STATUS_INTERVAL_MS = 400;     // Quét cảm biến mỗi 400 ms (nhạy tức thì như DACS4)
+const unsigned long STATUS_HEARTBEAT_MS = 8000;   // Gửi nhắc trạng thái định kỳ mỗi 8s dù không đổi
 const unsigned long REPLY_TIMEOUT_MS = 3000;
 const unsigned long BARRIER_OPEN_MS = 1500;
 const unsigned long WIFI_RETRY_INTERVAL_MS = 10000;
@@ -132,7 +134,9 @@ bool sendSlotStatus(bool force) {
     delay(PING_GAP_MS); // tránh nhiễu giao thoa siêu âm giữa các ô kề nhau
 #endif
   }
-  if (!force && !changed) return true;
+  const bool heartbeatDue = (millis() - lastHeartbeatTime >= STATUS_HEARTBEAT_MS);
+  if (!force && !changed && !heartbeatDue) return true;
+  lastHeartbeatTime = millis();
 
   String packet = "STATUS|"
                   + String(lastSlotStatus[0] ? "1" : "0") + "|"
@@ -284,11 +288,14 @@ void setup() {
   byte verOut = mfrc522_OUT.PCD_ReadRegister(MFRC522::VersionReg);
   printRfidVersion("OUT", verOut);
 
-  // Khởi tạo 2 Servo SG90 ở trạng thái đóng barie.
-  servoIn.attach(SERVO_IN_PIN);
-  servoOut.attach(SERVO_OUT_PIN);
+  // Khởi tạo 2 Servo SG90 ở trạng thái đóng barie và in kết quả gắn kênh LEDC.
+  bool okIn = servoIn.attach(SERVO_IN_PIN);
+  bool okOut = servoOut.attach(SERVO_OUT_PIN);
   servoIn.write(SERVO_IN_CLOSE_DEG);
   servoOut.write(SERVO_OUT_CLOSE_DEG);
+  Serial.printf("[SERVO] attach IN(GPIO%d)=%s | OUT(GPIO%d)=%s\n",
+                SERVO_IN_PIN, okIn ? "OK" : "FAIL",
+                SERVO_OUT_PIN, okOut ? "OK" : "FAIL");
 
   // Khởi tạo 3 cảm biến siêu âm HC-SR04 (GPIO 34, 35 chỉ hỗ trợ INPUT chuẩn).
   for (int i = 0; i < 3; i++) {
