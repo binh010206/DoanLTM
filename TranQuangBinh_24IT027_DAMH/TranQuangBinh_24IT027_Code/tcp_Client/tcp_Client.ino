@@ -5,7 +5,6 @@
 #include <WiFi.h>
 #include <SPI.h>
 #include <MFRC522.h>
-#include <ESP32Servo.h>
 
 // --- CẤU HÌNH MẠNG ---
 const char* ssid = "TEN_WIFI";
@@ -29,16 +28,34 @@ WiFiClient client;
 MFRC522 mfrc522_IN(SS_IN_PIN, RST_IN_PIN);
 MFRC522 mfrc522_OUT(SS_OUT_PIN, RST_OUT_PIN);
 
-// --- CẤU HÌNH SERVO ---
+// --- CẤU HÌNH SERVO (LEDC 14-bit gốc cho ESP32 Core 3/4, tránh lỗi ESP32Servo) ---
 #define SERVO_IN_PIN  25
 #define SERVO_OUT_PIN 26
-const int SERVO_IN_CLOSE_DEG  = 0;
-const int SERVO_IN_OPEN_DEG   = 90;
-// Cổng RA lắp đối xứng nên đảo chiều góc quay so với Cổng VÀO (90° đóng -> 0° mở)
-const int SERVO_OUT_CLOSE_DEG = 90;
-const int SERVO_OUT_OPEN_DEG  = 0;
-Servo servoIn;
-Servo servoOut;
+const int SERVO_IN_CLOSE_DEG  = 10;   // Cổng VÀO đóng ngang ở 10°
+const int SERVO_IN_OPEN_DEG   = 90;   // Cổng VÀO mở thẳng đứng ở 90°
+const int SERVO_OUT_CLOSE_DEG = 90;   // Cổng RA đóng ngang ở 90°
+const int SERVO_OUT_OPEN_DEG  = 180;  // Cổng RA mở thẳng đứng ở 180°
+
+class NativeLedcServo {
+ private:
+  int pin_ = -1;
+ public:
+  bool attach(int pin) {
+    pin_ = pin;
+    return ledcAttach(pin_, 50, 14);
+  }
+  void write(int angle) {
+    if (pin_ < 0) return;
+    if (angle < 0) angle = 0;
+    if (angle > 180) angle = 180;
+    const uint32_t pulseUs = 544UL + (static_cast<uint32_t>(angle) * 1856UL) / 180UL;
+    const uint32_t duty = (pulseUs * 16384UL) / 20000UL;
+    ledcWrite(pin_, duty);
+  }
+};
+
+NativeLedcServo servoIn;
+NativeLedcServo servoOut;
 
 // --- CẤU HÌNH 3 CẢM BIẾN SIÊU ÂM HC-SR04 ---
 // Lưu ý: GPIO 34 và GPIO 35 là chân Input-only, KHÔNG có điện trở kéo nội -> giữ INPUT chuẩn.
