@@ -50,6 +50,7 @@ long lastDistance[3] = {NO_ECHO_DISTANCE, NO_ECHO_DISTANCE, NO_ECHO_DISTANCE};
 unsigned long lastUpdateTime = 0;
 const unsigned long STATUS_INTERVAL_MS = 5000;
 const unsigned long REPLY_TIMEOUT_MS = 3000;
+const unsigned long BARRIER_OPEN_MS = 1500;
 const unsigned long WIFI_RETRY_INTERVAL_MS = 10000;
 
 bool wifiWasConnected = false;
@@ -336,16 +337,16 @@ void loop() {
   Serial.println(tag + " Phan hoi Gateway: " + response);
 
   if (action == "IN" && response == "OPEN_IN") {
-    Serial.println(tag + " -> MO BARIE VAO (Servo 90 do trong 3000 ms)");
+    Serial.printf("%s -> MO BARIE VAO (Servo 90 do trong %lu ms, tam khoa quet the)\n", tag.c_str(), BARRIER_OPEN_MS);
     servoIn.write(90);
-    delay(3000);
+    delay(BARRIER_OPEN_MS);
     servoIn.write(0);
     Serial.println(tag + " -> Da dong barie VAO (0 do)");
     ensureRfidAntennaAlive();
   } else if (action == "OUT" && response == "OPEN_OUT") {
-    Serial.println(tag + " -> MO BARIE RA (Servo 90 do trong 3000 ms)");
+    Serial.printf("%s -> MO BARIE RA (Servo 90 do trong %lu ms, tam khoa quet the)\n", tag.c_str(), BARRIER_OPEN_MS);
     servoOut.write(90);
-    delay(3000);
+    delay(BARRIER_OPEN_MS);
     servoOut.write(0);
     Serial.println(tag + " -> Da dong barie RA (0 do)");
     ensureRfidAntennaAlive();

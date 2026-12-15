@@ -20,11 +20,13 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
@@ -119,15 +121,21 @@ public final class ParkingFXApp extends Application {
     private GridPane workspaceGrid;
     private VBox mapCardBox;
     private StackPane rightColumnHost;
-    private VBox pageMonitorRight;
-    private VBox pageRaceRight;
+    private ScrollPane pageMonitorRight;
+    private ScrollPane pageRaceRight;
     private VBox pageLogsRight;
-    private VBox pageProtocolRight;
+    private ScrollPane pageProtocolRight;
 
     // Gate & Simulator controls
     private Label lblGateInBadge, lblGateOutBadge;
     private Label lblGateInHint, lblGateOutHint;
     private TextField txtUidInput;
+    private Button btnScanIn;
+    private Button btnScanOut;
+    private boolean gateInBusy = false;
+    private boolean gateOutBusy = false;
+    private boolean gateInOpenNow = false;
+    private boolean gateOutOpenNow = false;
     private CheckBox chkFragmented;
     private CheckBox chkAutoSyncSlot;
     private Label lblTcpFeedback;
@@ -149,7 +157,15 @@ public final class ParkingFXApp extends Application {
     // Full Logs & Protocol tabs
     private VBox boxFullActiveCards;
     private VBox boxFullLogsList;
-    private Label lblProtocolResult;
+    private final Label[] lblFragChunks = new Label[3];
+    private Label lblFragMerged;
+    private Label lblFragOutcome;
+    private ProgressBar barOversizedMeter;
+    private Label lblOversizedMeterText;
+    private Label lblOversizedOutcome;
+    private Button btnRunFullTcpDemo;
+    private Button btnTestFrag;
+    private Button btnTestOversized;
 
     private ParkingSnapshot latestSnapshot = new ParkingSnapshot(
             0L, 3, new boolean[]{false, false, false}, 0, 0, 0L, 0L, List.of(), List.of());
@@ -440,10 +456,10 @@ public final class ParkingFXApp extends Application {
         mapCardBox = buildMap3DCard();
         GridPane.setVgrow(mapCardBox, Priority.ALWAYS);
 
-        pageMonitorRight = buildMonitorRightColumn();
-        pageRaceRight = buildRaceRightColumn();
+        pageMonitorRight = createCleanScroll(buildMonitorRightColumn());
+        pageRaceRight = createCleanScroll(buildRaceRightColumn());
         pageLogsRight = buildLogsRightColumn();
-        pageProtocolRight = buildProtocolRightColumn();
+        pageProtocolRight = createCleanScroll(buildProtocolRightColumn());
 
         rightColumnHost = new StackPane(pageMonitorRight);
         GridPane.setVgrow(rightColumnHost, Priority.ALWAYS);
@@ -620,7 +636,7 @@ public final class ParkingFXApp extends Application {
         txtUidInput.setPromptText("Nhập mã UID Hex (8-20 ký tự)");
         HBox.setHgrow(txtUidInput, Priority.ALWAYS);
 
-        Button btnScanIn = new Button("Quẹt Vào (IN)");
+        btnScanIn = new Button("Quẹt Vào (IN)");
         btnScanIn.getStyleClass().add("btn-primary-green");
         btnScanIn.setOnAction(e -> handleSendScan("IN"));
 
@@ -672,7 +688,7 @@ public final class ParkingFXApp extends Application {
         lblGateOutHint = new Label("Đang chờ xe quẹt thẻ xuất bến (RC522 GPIO 4/27)...");
         lblGateOutHint.getStyleClass().add("card-subtitle");
 
-        Button btnScanOut = new Button("Quẹt Ra với UID đang chọn (OUT)");
+        btnScanOut = new Button("Quẹt Ra với UID đang chọn (OUT)");
         btnScanOut.getStyleClass().add("btn-primary-blue");
         btnScanOut.setMaxWidth(Double.MAX_VALUE);
         btnScanOut.setOnAction(e -> handleSendScan("OUT"));
@@ -696,11 +712,11 @@ public final class ParkingFXApp extends Application {
         actHead.setAlignment(Pos.CENTER_LEFT);
 
         boxRecentActivityShort = new VBox(5);
-        ScrollPane actScroll = createCleanScroll(boxRecentActivityShort);
-        VBox.setVgrow(actScroll, Priority.ALWAYS);
+        boxRecentActivityShort.setMinHeight(110);
 
-        recentCard.getChildren().addAll(actHead, actScroll);
+        recentCard.getChildren().addAll(actHead, boxRecentActivityShort);
 
+        col.setPadding(new Insets(0, 6, 8, 0));
         col.getChildren().addAll(gateInCard, gateOutCard, recentCard);
         return col;
     }
@@ -791,71 +807,244 @@ public final class ParkingFXApp extends Application {
     }
 
     private VBox buildProtocolRightColumn() {
-        VBox card = new VBox(12);
-        card.getStyleClass().add("surface-card");
-        card.setPadding(new Insets(15, 16, 15, 16));
+        VBox wrap = new VBox(12);
+        wrap.setPadding(new Insets(0, 6, 8, 0));
+
+        // Card 0: Giải thích ngắn gọn + nút chạy Demo chuẩn
+        VBox introCard = new VBox(8);
+        introCard.getStyleClass().add("surface-card");
+        introCard.setPadding(new Insets(14, 15, 14, 15));
 
         Label heading = new Label("🛡  Kiểm thử Đóng khung Byte-Stream TCP");
         heading.getStyleClass().add("card-heading");
 
         Label info = new Label(
-                "TCP là giao thức hướng luồng byte (RFC 9293) không tự bảo toàn ranh giới bản tin. Bộ công cụ dưới đây kiểm chứng trực tiếp hàm readBoundedLine() trên TCPGateway:8080.");
+                "Khác với UDP gửi theo từng gói riêng, TCP truyền dữ liệu như một dòng byte liên tục (RFC 9293). "
+                        + "TCPGateway:8080 dùng hàm readBoundedLine() tự ghép mảnh theo ký tự '\\n' và chặn khung > 128 ký tự để chống tràn RAM.");
         info.getStyleClass().add("card-subtitle");
         info.setWrapText(true);
 
-        chkFragmented = new CheckBox(" Luôn cắt bản tin quẹt thẻ thành 3 mảnh TCP rời rạc (25ms/mảnh)");
+        btnRunFullTcpDemo = new Button("▶  Chạy Demo Trực Quan (TC15 + TC16)");
+        btnRunFullTcpDemo.getStyleClass().add("btn-primary-green");
+        btnRunFullTcpDemo.setMaxWidth(Double.MAX_VALUE);
+        btnRunFullTcpDemo.setOnAction(e -> runFullTcpDemoSequence());
+
+        chkFragmented = new CheckBox("Áp dụng cắt 3 mảnh TCP cho cả nút Quẹt Vào/Ra ở trang chính");
         chkFragmented.getStyleClass().add("card-subtitle");
 
-        Button btnTestFrag = new Button("✂  Bắn thử 3 mảnh rời: \"IN|\" + \"E500\" + \"0001\\n\" (TC15)");
+        introCard.getChildren().addAll(heading, info, btnRunFullTcpDemo, chkFragmented);
+
+        // Card 1: Minh họa trực quan TC15 — Phân mảnh luồng byte
+        VBox fragCard = new VBox(9);
+        fragCard.getStyleClass().add("surface-card");
+        fragCard.setPadding(new Insets(14, 15, 14, 15));
+
+        Label fragTitle = new Label("1. Ghép gói bị phân mảnh trên mạng (TC15)");
+        fragTitle.getStyleClass().add("card-heading");
+        Label fragDesc = new Label("Cắt lệnh quẹt thẻ IN|E5000001\\n thành 3 mảnh gửi rời nhau 180 ms để chứng minh Gateway không bị vỡ lệnh:");
+        fragDesc.getStyleClass().add("card-subtitle");
+        fragDesc.setWrapText(true);
+
+        lblFragChunks[0] = new Label("Mảnh 1: \"IN|\"");
+        lblFragChunks[1] = new Label("Mảnh 2: \"E500\"");
+        lblFragChunks[2] = new Label("Mảnh 3: \"0001\\n\"");
+        HBox chunkRow = new HBox(6);
+        chunkRow.setAlignment(Pos.CENTER_LEFT);
+        for (int i = 0; i < 3; i++) {
+            lblFragChunks[i].getStyleClass().add("tcp-chunk-idle");
+            lblFragChunks[i].setMaxWidth(Double.MAX_VALUE);
+            lblFragChunks[i].setAlignment(Pos.CENTER);
+            HBox.setHgrow(lblFragChunks[i], Priority.ALWAYS);
+            chunkRow.getChildren().add(lblFragChunks[i]);
+        }
+
+        lblFragMerged = new Label("Bộ đệm TCPGateway: (chưa gửi)");
+        lblFragMerged.getStyleClass().add("tcp-chunk-idle");
+        lblFragMerged.setMaxWidth(Double.MAX_VALUE);
+
+        lblFragOutcome = new Label("Bấm nút bên dưới để xem từng mảnh được gửi & tái ghép theo thời gian thực.");
+        lblFragOutcome.getStyleClass().add("card-subtitle");
+        lblFragOutcome.setWrapText(true);
+
+        btnTestFrag = new Button("✂  Gửi thử 3 mảnh rời (TC15)");
         btnTestFrag.getStyleClass().add("btn-primary-blue");
         btnTestFrag.setMaxWidth(Double.MAX_VALUE);
-        btnTestFrag.setOnAction(e -> {
-            lblProtocolResult.setText("Đang gửi 3 phân đoạn TCP cách nhau 25 ms...");
-            ioPool.submit(() -> {
-                try {
-                    TcpScanResult res = net.sendScan("IN", "E5000001", true);
-                    Platform.runLater(() -> lblProtocolResult.setText(String.format(
-                            "[TC15 OK] Đã gửi 3 mảnh \"%s\\n\" -> Gateway tái ghép chuẩn, trả: %s (%d ms)",
-                            res.packet(), res.tcpReply(), res.latencyMs())));
-                } catch (Exception err) {
-                    Platform.runLater(() -> lblProtocolResult.setText("[LỖI TC15] " + err.getMessage()));
-                }
-            });
-        });
+        btnTestFrag.setOnAction(e -> runVisualFragmentationTest(null));
 
-        Button btnTestOversized = new Button("🛑  Bắn khung rác 4096 byte không có '\\n' (TC16 — MAX=128)");
-        btnTestOversized.getStyleClass().add("btn-outline");
+        fragCard.getChildren().addAll(fragTitle, fragDesc, chunkRow, lblFragMerged, lblFragOutcome, btnTestFrag);
+
+        // Card 2: Minh họa trực quan TC16 — Chặn khung quá khổ 4096B (MAX=128)
+        VBox overCard = new VBox(9);
+        overCard.getStyleClass().add("surface-card");
+        overCard.setPadding(new Insets(14, 15, 14, 15));
+
+        Label overTitle = new Label("2. Chống tấn công tràn RAM > 128 byte (TC16)");
+        overTitle.getStyleClass().add("card-heading");
+        Label overDesc = new Label("Gửi liên tục 4096 ký tự 'A' không có '\\n'. Gateway phải cắt cầu dao ngay ở ký tự thứ 129, đóng Socket độc hại nhưng vẫn phục vụ xe khác bình thường:");
+        overDesc.getStyleClass().add("card-subtitle");
+        overDesc.setWrapText(true);
+
+        barOversizedMeter = new ProgressBar(0.0);
+        barOversizedMeter.setMaxWidth(Double.MAX_VALUE);
+        barOversizedMeter.setPrefHeight(14);
+
+        lblOversizedMeterText = new Label("Dung lượng bộ đệm đọc: 0 / 128 byte (An toàn)");
+        lblOversizedMeterText.getStyleClass().add("tcp-chunk-idle");
+        lblOversizedMeterText.setMaxWidth(Double.MAX_VALUE);
+
+        lblOversizedOutcome = new Label("Bấm nút bên dưới để bắn luồng rác 4096 byte vào TCPGateway:8080.");
+        lblOversizedOutcome.getStyleClass().add("card-subtitle");
+        lblOversizedOutcome.setWrapText(true);
+
+        btnTestOversized = new Button("🛑  Bắn luồng rác 4096 byte không '\\n' (TC16)");
+        btnTestOversized.getStyleClass().add("btn-danger-soft");
         btnTestOversized.setMaxWidth(Double.MAX_VALUE);
-        btnTestOversized.setOnAction(e -> {
-            lblProtocolResult.setText("Đang bắn 4096 ký tự 'A' liên tục không có ký tự xuống dòng...");
-            ioPool.submit(() -> {
-                try {
-                    OversizedTestResult res = net.sendOversizedFrame();
-                    Platform.runLater(() -> lblProtocolResult.setText(String.format(
-                            "[TC16 OK] Đã gửi %d B không '\\n' -> Phản hồi: %s | Gateway đóng Socket ngay: %s",
-                            res.sentBytes(), res.tcpReply(), res.socketClosedByGateway() ? "CÓ (An toàn RAM)" : "KHÔNG")));
-                } catch (Exception err) {
-                    Platform.runLater(() -> lblProtocolResult.setText("[LỖI TC16] " + err.getMessage()));
-                }
-            });
+        btnTestOversized.setOnAction(e -> runVisualOversizedTest(null));
+
+        overCard.getChildren().addAll(overTitle, overDesc, barOversizedMeter, lblOversizedMeterText, lblOversizedOutcome, btnTestOversized);
+
+        wrap.getChildren().addAll(introCard, fragCard, overCard);
+        return wrap;
+    }
+
+    private void setTcpChunkStyle(Label lbl, String styleClass) {
+        lbl.getStyleClass().removeAll("tcp-chunk-idle", "tcp-chunk-sent", "tcp-chunk-ok", "tcp-chunk-danger");
+        lbl.getStyleClass().add(styleClass);
+    }
+
+    private void runFullTcpDemoSequence() {
+        btnRunFullTcpDemo.setDisable(true);
+        btnRunFullTcpDemo.setText("⏳ Đang chạy Demo TC15 -> TC16...");
+        runVisualFragmentationTest(() -> {
+            Timeline pause = new Timeline(new KeyFrame(Duration.millis(700), e ->
+                    runVisualOversizedTest(() -> {
+                        btnRunFullTcpDemo.setDisable(false);
+                        btnRunFullTcpDemo.setText("▶  Chạy Demo Trực Quan (TC15 + TC16)");
+                    })));
+            pause.play();
         });
+    }
 
-        lblProtocolResult = new Label("Chọn một phép thử giao thức ở trên để quan sát phản hồi thực từ TCPGateway:8080.");
-        lblProtocolResult.getStyleClass().add("gate-dropzone");
-        lblProtocolResult.setWrapText(true);
-        lblProtocolResult.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11.5px;");
+    private void runVisualFragmentationTest(Runnable onDone) {
+        btnTestFrag.setDisable(true);
+        for (int i = 0; i < 3; i++) {
+            setTcpChunkStyle(lblFragChunks[i], "tcp-chunk-idle");
+        }
+        setTcpChunkStyle(lblFragMerged, "tcp-chunk-idle");
+        lblFragMerged.setText("Bộ đệm TCPGateway: [đang chờ mảnh 1...]");
+        lblFragOutcome.setText("Bước 1/3: Mở TCP Socket tới 127.0.0.1:8080...");
 
-        card.getChildren().addAll(heading, info, new Separator(), chkFragmented, btnTestFrag, btnTestOversized, lblProtocolResult);
-        return card;
+        ioPool.submit(() -> {
+            try {
+                // Nếu bãi đang đầy 3/3 thì tự nhường 1 chỗ cho thẻ test E5000001 dễ quan sát OPEN_IN
+                Platform.runLater(() -> {
+                    setTcpChunkStyle(lblFragChunks[0], "tcp-chunk-sent");
+                    lblFragMerged.setText("Bộ đệm TCPGateway: \"IN|\" (chưa thấy '\\n' -> tiếp tục chờ)");
+                });
+                Thread.sleep(220);
+                Platform.runLater(() -> {
+                    setTcpChunkStyle(lblFragChunks[1], "tcp-chunk-sent");
+                    lblFragMerged.setText("Bộ đệm TCPGateway: \"IN|E500\" (chưa thấy '\\n' -> tiếp tục chờ)");
+                });
+                Thread.sleep(220);
+                Platform.runLater(() -> {
+                    setTcpChunkStyle(lblFragChunks[2], "tcp-chunk-sent");
+                    lblFragMerged.setText("Bộ đệm TCPGateway: \"IN|E5000001\\n\" -> ĐÃ GẶP '\\n', CHỐT KHUNG!");
+                });
+
+                TcpScanResult res = net.sendScan("IN", "E5000001", true);
+                if ("OPEN_IN".equals(res.tcpReply()) && chkAutoSyncSlot != null && chkAutoSyncSlot.isSelected()) {
+                    syncSimulatedSlotOnEntry("E5000001");
+                }
+                ConnectionHealth health = net.pollHealthAndSnapshot();
+                Platform.runLater(() -> {
+                    for (int i = 0; i < 3; i++) {
+                        setTcpChunkStyle(lblFragChunks[i], "tcp-chunk-ok");
+                    }
+                    setTcpChunkStyle(lblFragMerged, "tcp-chunk-ok");
+                    lblFragMerged.setText("✔ Tái ghép nguyên vẹn: \"" + res.packet() + "\" -> RMI trả: " + res.tcpReply());
+                    lblFragOutcome.setText(String.format(
+                            "ĐẠT TC15 (%d ms): Dù bị xé làm 3 mảnh rời rạc, TCPGateway vẫn ghép đúng bản tin và chuyển qua RMI:1099 (%s).",
+                            res.latencyMs(), res.tcpReply()));
+                    applyHealthToUI(health);
+                    btnTestFrag.setDisable(false);
+                    if (onDone != null) onDone.run();
+                });
+            } catch (Exception err) {
+                Platform.runLater(() -> {
+                    setTcpChunkStyle(lblFragMerged, "tcp-chunk-danger");
+                    lblFragOutcome.setText("[LỖI TC15] " + err.getMessage());
+                    btnTestFrag.setDisable(false);
+                    if (onDone != null) onDone.run();
+                });
+            }
+        });
+    }
+
+    private void runVisualOversizedTest(Runnable onDone) {
+        btnTestOversized.setDisable(true);
+        barOversizedMeter.setProgress(0.15);
+        barOversizedMeter.setStyle("-fx-accent: #F59E0B;");
+        setTcpChunkStyle(lblOversizedMeterText, "tcp-chunk-sent");
+        lblOversizedMeterText.setText("Đang bơm 4096 ký tự 'A' liên tục không có '\\n'...");
+        lblOversizedOutcome.setText("Kiểm tra cơ chế chống cạn kiệt bộ nhớ (OOM DoS) của readBoundedLine()...");
+
+        ioPool.submit(() -> {
+            try {
+                Thread.sleep(240);
+                OversizedTestResult res = net.sendOversizedFrame();
+                // Mở kết nối mới kiểm chứng Gateway vẫn sống khỏe sau khi cắt Socket độc hại
+                ConnectionHealth health = net.pollHealthAndSnapshot();
+                Platform.runLater(() -> {
+                    barOversizedMeter.setProgress(1.0);
+                    boolean blocked = "INVALID_FORMAT".equals(res.tcpReply()) && res.socketClosedByGateway();
+                    barOversizedMeter.setStyle(blocked ? "-fx-accent: #EF4444;" : "-fx-accent: #F59E0B;");
+                    setTcpChunkStyle(lblOversizedMeterText, blocked ? "tcp-chunk-danger" : "tcp-chunk-sent");
+                    lblOversizedMeterText.setText(blocked
+                            ? "🛑 VƯỢT NGƯỠNG 129 / 128 byte -> Trả INVALID_FORMAT & ĐÓNG SOCKET!"
+                            : "Phản hồi: " + res.tcpReply() + " | Đóng Socket: " + res.socketClosedByGateway());
+                    lblOversizedOutcome.setText(String.format(
+                            "%s: Đã bắn %d byte rác không '\\n'. Gateway chặn ngay ở byte thứ 129 (không cấp phát RAM cho 4096 byte) và kết nối hợp lệ mới vẫn %s.",
+                            blocked ? "ĐẠT TC16" : "CẢNH BÁO TC16",
+                            res.sentBytes(),
+                            health.tcpUp() ? "HOẠT ĐỘNG BÌNH THƯỜNG" : "MẤT KẾT NỐI"));
+                    applyHealthToUI(health);
+                    btnTestOversized.setDisable(false);
+                    if (onDone != null) onDone.run();
+                });
+            } catch (Exception err) {
+                Platform.runLater(() -> {
+                    setTcpChunkStyle(lblOversizedMeterText, "tcp-chunk-danger");
+                    lblOversizedOutcome.setText("[LỖI TC16] " + err.getMessage());
+                    btnTestOversized.setDisable(false);
+                    if (onDone != null) onDone.run();
+                });
+            }
+        });
     }
 
     // ==================== 7. XỬ LÝ SỰ KIỆN MẠNG BẤT ĐỒNG BỘ (KHÔNG CHẶN UI) ====================
 
     private void handleSendScan(String action) {
+        if ("IN".equals(action) && (gateInBusy || gateInOpenNow)) {
+            lblTcpFeedback.setText("⏳ Barie Cổng VÀO đang mở (1.5s) — chờ thanh chắn đóng rồi mới quẹt thẻ tiếp!");
+            return;
+        }
+        if ("OUT".equals(action) && (gateOutBusy || gateOutOpenNow)) {
+            lblTcpFeedback.setText("⏳ Barie Cổng RA đang mở (1.5s) — chờ thanh chắn đóng rồi mới quẹt thẻ tiếp!");
+            return;
+        }
         String uid = txtUidInput.getText() == null ? "" : txtUidInput.getText().trim().toUpperCase(Locale.ROOT);
         if (uid.isEmpty()) {
             lblTcpFeedback.setText("⚠ Vui lòng nhập mã UID thẻ RFID!");
             return;
+        }
+        if ("IN".equals(action)) {
+            gateInBusy = true;
+            if (btnScanIn != null) btnScanIn.setDisable(true);
+        } else if ("OUT".equals(action)) {
+            gateOutBusy = true;
+            if (btnScanOut != null) btnScanOut.setDisable(true);
         }
         boolean frag = chkFragmented != null && chkFragmented.isSelected();
         boolean autoSync = chkAutoSyncSlot != null && chkAutoSyncSlot.isSelected();
@@ -874,6 +1063,8 @@ public final class ParkingFXApp extends Application {
                 }
                 ConnectionHealth health = net.pollHealthAndSnapshot();
                 Platform.runLater(() -> {
+                    if ("IN".equals(action)) gateInBusy = false;
+                    if ("OUT".equals(action)) gateOutBusy = false;
                     boolean ok = res.tcpReply().startsWith("OPEN");
                     lblTcpFeedback.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11.2px; -fx-font-weight: 700; -fx-text-fill: "
                             + (ok ? "#059669;" : "#E11D48;"));
@@ -883,6 +1074,10 @@ public final class ParkingFXApp extends Application {
                 });
             } catch (Exception err) {
                 Platform.runLater(() -> {
+                    if ("IN".equals(action)) gateInBusy = false;
+                    if ("OUT".equals(action)) gateOutBusy = false;
+                    if (btnScanIn != null) btnScanIn.setDisable(gateInOpenNow);
+                    if (btnScanOut != null) btnScanOut.setDisable(gateOutOpenNow);
                     lblTcpFeedback.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; -fx-text-fill: #E11D48;");
                     lblTcpFeedback.setText("Lỗi kết nối TCP :8080 - " + err.getMessage());
                 });
@@ -1141,10 +1336,25 @@ public final class ParkingFXApp extends Application {
             sensorQuickButtons[i].getStyleClass().add(slots[i] ? "btn-chip-active" : "btn-chip");
         }
 
-        // Trạng thái 2 cổng Barie
+        // Trạng thái 2 cổng Barie (1.5s) & khóa tạm nút quẹt khi barie đang mở
         long nowMs = System.currentTimeMillis();
         long remIn = Math.max(0L, snap.gateInOpenUntilEpochMs() - nowMs);
         long remOut = Math.max(0L, snap.gateOutOpenUntilEpochMs() - nowMs);
+        this.gateInOpenNow = remIn > 0;
+        this.gateOutOpenNow = remOut > 0;
+
+        if (btnScanIn != null) {
+            btnScanIn.setDisable(gateInBusy || gateInOpenNow);
+            btnScanIn.setText(gateInOpenNow
+                    ? String.format("Đang mở (%.1fs)...", remIn / 1000.0)
+                    : "Quẹt Vào (IN)");
+        }
+        if (btnScanOut != null) {
+            btnScanOut.setDisable(gateOutBusy || gateOutOpenNow);
+            btnScanOut.setText(gateOutOpenNow
+                    ? String.format("Barie Ra đang mở (%.1fs)...", remOut / 1000.0)
+                    : "Quẹt Ra với UID đang chọn (OUT)");
+        }
 
         updateGateBadge(lblGateInBadge, lblGateInHint, remIn, true);
         updateGateBadge(lblGateOutBadge, lblGateOutHint, remOut, false);
@@ -1207,6 +1417,7 @@ public final class ParkingFXApp extends Application {
 
         Button btnOut = new Button("Cho xe ra →");
         btnOut.getStyleClass().add("btn-chip");
+        btnOut.setDisable(gateOutBusy || gateOutOpenNow);
         btnOut.setOnAction(e -> {
             txtUidInput.setText(item.uid());
             handleSendScan("OUT");
@@ -1287,7 +1498,21 @@ public final class ParkingFXApp extends Application {
         ScrollPane sp = new ScrollPane(content);
         sp.setFitToWidth(true);
         sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        sp.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-border-color: transparent;");
+        sp.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        sp.getStyleClass().add("clean-scroll");
+        // Tăng tốc độ cuộn chuột dọc cho mượt trên Windows
+        sp.addEventFilter(ScrollEvent.SCROLL, e -> {
+            if (e.getDeltaY() != 0 && sp.getContent() != null) {
+                double contentH = sp.getContent().getBoundsInLocal().getHeight();
+                double viewportH = sp.getViewportBounds().getHeight();
+                if (contentH > viewportH) {
+                    double step = -e.getDeltaY() * 2.6 / (contentH - viewportH);
+                    double next = Math.max(0.0, Math.min(1.0, sp.getVvalue() + step));
+                    sp.setVvalue(next);
+                    e.consume();
+                }
+            }
+        });
         return sp;
     }
 

@@ -293,7 +293,7 @@ public class ParkingDashboard extends JFrame {
                 parkingCanvas.setGateOutOpen(true);
             }
 
-            Timer t = new Timer(3000, e -> {
+            Timer t = new Timer(1500, e -> {
                 if (isGateIn) {
                     lblGateInStatus.setText("ĐANG ĐÓNG");
                     lblGateInStatus.setForeground(TEXT_MUTED);

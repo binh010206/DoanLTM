@@ -17,7 +17,7 @@ public class ParkingServiceImpl extends UnicastRemoteObject implements ParkingSe
     private static final long serialVersionUID = 1L;
     private static final int CAPACITY = 3;
     private static final int MAX_RECENT_LOGS = 60;
-    private static final long GATE_OPEN_DURATION_MS = 3000L;
+    private static final long GATE_OPEN_DURATION_MS = 1500L;
     private static final ZoneId LOCAL_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
