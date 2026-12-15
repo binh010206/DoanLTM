@@ -1,7 +1,11 @@
-# Bỏ qua các tệp bài tập môn khác và báo cáo mẫu tham khảo ở thư mục gốc
+# Bỏ qua các tệp bài tập môn khác, báo cáo mẫu và cấu hình điều phối cục bộ
 NiX*
 nix_*
 Bao_cao_do_an_Lap_trinh_mang_FamilyGuard*.docx
+.agents/
+AGENTS.md
+GEMINI.md
+docs/
 
 # Java build artifacts
 **/build/
