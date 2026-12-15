@@ -45,8 +45,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -64,7 +66,7 @@ public final class ParkingFXApp extends Application {
 
     private enum NavPage {
         MONITOR("Giám sát Cổng & Sa bàn"),
-        RACE("Đua Tranh Chấp Đa Cổng"),
+        RACE("Kiểm thử Tranh chấp RMI"),
         LOGS("Nhật ký & Thẻ lưu trú"),
         PROTOCOL("Kiểm thử Khung TCP");
 
@@ -127,9 +129,11 @@ public final class ParkingFXApp extends Application {
     private Label lblGateInHint, lblGateOutHint;
     private TextField txtUidInput;
     private CheckBox chkFragmented;
+    private CheckBox chkAutoSyncSlot;
     private Label lblTcpFeedback;
     private VBox boxActiveCardsQuick;
     private VBox boxRecentActivityShort;
+    private final Map<String, Integer> simulatedCardSlotMap = new LinkedHashMap<>();
 
     // Race controls
     private int selectedGateCount = 5;
@@ -220,7 +224,7 @@ public final class ParkingFXApp extends Application {
         sectionLabel.getStyleClass().add("sidebar-section-label");
 
         navButtons[0] = createNavButton("⊞  Giám sát Cổng & Sa bàn", NavPage.MONITOR, null);
-        navButtons[1] = createNavButton("⚡  Đua Tranh Chấp RMI", NavPage.RACE, null);
+        navButtons[1] = createNavButton("⚡  Kiểm thử Tranh chấp RMI", NavPage.RACE, null);
 
         lblNavCardsBadge = new Label("0/3");
         lblNavCardsBadge.getStyleClass().add("nav-count-badge");
@@ -642,10 +646,14 @@ public final class ParkingFXApp extends Application {
             sensorBar.getChildren().add(sb);
         }
 
-        lblTcpFeedback = new Label("Sẵn sàng gửi bản tin tới TCPGateway:8080");
+        chkAutoSyncSlot = new CheckBox("Tự động cập nhật xe vào/ra ô đỗ khi bấm giả lập (bỏ chọn khi dùng cảm biến thật)");
+        chkAutoSyncSlot.setSelected(true);
+        chkAutoSyncSlot.getStyleClass().add("card-subtitle");
+
+        lblTcpFeedback = new Label("Sẵn sàng đồng bộ với Sa bàn ESP32 / TCPGateway:8080");
         lblTcpFeedback.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; -fx-text-fill: #0284C7;");
 
-        gateInCard.getChildren().addAll(inHead, inZone, sampleRow, scanInBar, sensorBar, lblTcpFeedback);
+        gateInCard.getChildren().addAll(inHead, inZone, sampleRow, scanInBar, sensorBar, chkAutoSyncSlot, lblTcpFeedback);
 
         // Card 2: Cổng ra • Làn trái ↓
         VBox gateOutCard = new VBox(9);
@@ -672,7 +680,7 @@ public final class ParkingFXApp extends Application {
         boxActiveCardsQuick = new VBox(5);
         gateOutCard.getChildren().addAll(outHead, lblGateOutHint, btnScanOut, boxActiveCardsQuick);
 
-        // Card 3: Đua nhanh & Hoạt động cổng gần đây
+        // Card 3: Hoạt động cổng gần đây (giao diện vận hành bãi đỗ xe sạch sẽ)
         VBox recentCard = new VBox(8);
         recentCard.getStyleClass().add("surface-card");
         recentCard.setPadding(new Insets(13, 15, 13, 15));
@@ -682,15 +690,9 @@ public final class ParkingFXApp extends Application {
         actTitle.getStyleClass().add("card-heading");
         Region sp3 = new Region();
         HBox.setHgrow(sp3, Priority.ALWAYS);
-        Button btnQuickRace = new Button("⚡ Đua 5 cổng");
-        btnQuickRace.getStyleClass().add("btn-race-fire");
-        btnQuickRace.setStyle("-fx-padding: 5 11 5 11; -fx-font-size: 11.2px;");
-        btnQuickRace.setOnAction(e -> {
-            selectedGateCount = 5;
-            updateGateCountChips();
-            executeMultiGateRace(true);
-        });
-        HBox actHead = new HBox(8, actTitle, sp3, btnQuickRace);
+        Label liveTag = new Label("● Trực tiếp");
+        liveTag.getStyleClass().add("badge-scale-green");
+        HBox actHead = new HBox(8, actTitle, sp3, liveTag);
         actHead.setAlignment(Pos.CENTER_LEFT);
 
         boxRecentActivityShort = new VBox(5);
@@ -856,11 +858,20 @@ public final class ParkingFXApp extends Application {
             return;
         }
         boolean frag = chkFragmented != null && chkFragmented.isSelected();
+        boolean autoSync = chkAutoSyncSlot != null && chkAutoSyncSlot.isSelected();
         lblTcpFeedback.setText("Đang gửi " + action + "|" + uid + (frag ? " (3 mảnh TCP)..." : "..."));
 
         ioPool.submit(() -> {
             try {
                 TcpScanResult res = net.sendScan(action, uid, frag);
+                if (autoSync) {
+                    if ("OPEN_IN".equals(res.tcpReply())) {
+                        syncSimulatedSlotOnEntry(uid);
+                    } else if ("OPEN_OUT".equals(res.tcpReply())) {
+                        syncSimulatedSlotOnExit(uid);
+                    }
+                    Thread.sleep(45);
+                }
                 ConnectionHealth health = net.pollHealthAndSnapshot();
                 Platform.runLater(() -> {
                     boolean ok = res.tcpReply().startsWith("OPEN");
@@ -877,6 +888,45 @@ public final class ParkingFXApp extends Application {
                 });
             }
         });
+    }
+
+    private void syncSimulatedSlotOnEntry(String uid) throws Exception {
+        boolean[] cur = net.pollHealthAndSnapshot().snapshot().physicalSlots();
+        int chosen = -1;
+        for (int i = 0; i < 3; i++) {
+            if (!cur[i]) {
+                chosen = i;
+                break;
+            }
+        }
+        if (chosen >= 0) {
+            cur[chosen] = true;
+            synchronized (simulatedCardSlotMap) {
+                simulatedCardSlotMap.put(uid, chosen);
+            }
+            net.sendSensorStatus(cur[0], cur[1], cur[2]);
+        }
+    }
+
+    private void syncSimulatedSlotOnExit(String uid) throws Exception {
+        boolean[] cur = net.pollHealthAndSnapshot().snapshot().physicalSlots();
+        Integer mappedSlot;
+        synchronized (simulatedCardSlotMap) {
+            mappedSlot = simulatedCardSlotMap.remove(uid);
+        }
+        int releaseIdx = (mappedSlot != null && mappedSlot >= 0 && mappedSlot < 3 && cur[mappedSlot]) ? mappedSlot : -1;
+        if (releaseIdx < 0) {
+            for (int i = 2; i >= 0; i--) {
+                if (cur[i]) {
+                    releaseIdx = i;
+                    break;
+                }
+            }
+        }
+        if (releaseIdx >= 0) {
+            cur[releaseIdx] = false;
+            net.sendSensorStatus(cur[0], cur[1], cur[2]);
+        }
     }
 
     private void handleToggleSensorIndex(int slotIndex) {
@@ -936,6 +986,16 @@ public final class ParkingFXApp extends Application {
     }
 
     private void scheduleWinnerSensorSync(MultiGateRaceReport report, boolean autoPrepared) {
+        synchronized (simulatedCardSlotMap) {
+            if (autoPrepared) {
+                simulatedCardSlotMap.clear();
+                simulatedCardSlotMap.put("E280689C", 0);
+                simulatedCardSlotMap.put("F31245AA", 1);
+            }
+            if (report.openCount() > 0 && report.winnerUid() != null) {
+                simulatedCardSlotMap.put(report.winnerUid(), Math.max(0, Math.min(2, report.targetSlotIndex())));
+            }
+        }
         if (report.openCount() <= 0 || report.winnerUid() == null) {
             return;
         }
@@ -989,6 +1049,9 @@ public final class ParkingFXApp extends Application {
     private void triggerResetParking() {
         if (raceParkSyncTimer != null) {
             raceParkSyncTimer.stop();
+        }
+        synchronized (simulatedCardSlotMap) {
+            simulatedCardSlotMap.clear();
         }
         ioPool.submit(() -> {
             try {
