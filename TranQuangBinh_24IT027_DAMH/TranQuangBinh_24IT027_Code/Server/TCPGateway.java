@@ -10,10 +10,14 @@ import java.nio.charset.StandardCharsets;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class TCPGateway {
     /** Số ký tự tối đa của một bản tin (không tính CR/LF) trước khi gặp '\n'. */
     private static final int MAX_LINE_LENGTH = 128;
+    /** Danh sách kênh xuất của các nút biên ESP32 đã đăng ký nhận lệnh đồng bộ barie từ App. */
+    private static final Set<PrintWriter> EDGE_CLIENTS = ConcurrentHashMap.newKeySet();
 
     public static void main(String[] args) throws Exception {
         var registry = LocateRegistry.getRegistry(1099);
@@ -28,6 +32,7 @@ public class TCPGateway {
     }
 
     private static void handle(Socket socket, ParkingService service) {
+        PrintWriter registeredEdgeOut = null;
         try (socket;
              var in = new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8);
              var out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8)) {
@@ -49,20 +54,49 @@ public class TCPGateway {
                     break;
                 }
                 String message = line.trim();
-                if (message.startsWith("STATUS|")) {
+                if (message.equals("HELLO|ESP32")) {
+                    EDGE_CLIENTS.add(out);
+                    registeredEdgeOut = out;
+                    System.out.println("[Gateway] Đã đăng ký đồng bộ Barie 2 chiều cho ESP32: " + socket.getRemoteSocketAddress());
+                } else if (message.startsWith("STATUS|")) {
                     updateStatus(message, service);
                 } else {
                     String[] parts = message.split("\\|", -1);
                     if (parts.length == 2 && (parts[0].equals("IN") || parts[0].equals("OUT"))
                             && parts[1].matches("[0-9A-Fa-f]{8,20}")) {
-                        out.println(service.processRequest(parts[0], parts[1].toUpperCase(Locale.ROOT)));
+                        String reply = service.processRequest(parts[0], parts[1].toUpperCase(Locale.ROOT));
+                        synchronized (out) {
+                            out.println(reply);
+                        }
+                        if ("OPEN_IN".equals(reply) || "OPEN_OUT".equals(reply)) {
+                            notifyEdgeBarriers("CMD_" + reply, out);
+                        }
                     } else if (!message.isEmpty()) {
-                        out.println("INVALID_FORMAT");
+                        synchronized (out) {
+                            out.println("INVALID_FORMAT");
+                        }
                     }
                 }
             }
         } catch (IOException failure) {
             System.err.println("[Gateway] Đóng kết nối: " + failure.getMessage());
+        } finally {
+            if (registeredEdgeOut != null) {
+                EDGE_CLIENTS.remove(registeredEdgeOut);
+            }
+        }
+    }
+
+    /** Đẩy lệnh mở barie đồng bộ xuống các mạch ESP32 khác khi thao tác mở cổng từ App JavaFX/Swing. */
+    private static void notifyEdgeBarriers(String command, PrintWriter senderOut) {
+        for (PrintWriter edgeOut : EDGE_CLIENTS) {
+            if (edgeOut == senderOut) {
+                continue;
+            }
+            synchronized (edgeOut) {
+                edgeOut.println(command);
+                edgeOut.flush();
+            }
         }
     }
 

@@ -136,6 +136,37 @@ bool sendSlotStatus(bool force) {
   return true;
 }
 
+void openGateInBarrier(const char* sourceTag) {
+  Serial.printf("%s -> MO BARIE VAO (Servo %d do trong %lu ms, tam khoa quet the)\n", sourceTag, SERVO_IN_OPEN_DEG, BARRIER_OPEN_MS);
+  servoIn.write(SERVO_IN_OPEN_DEG);
+  delay(BARRIER_OPEN_MS);
+  servoIn.write(SERVO_IN_CLOSE_DEG);
+  Serial.printf("%s -> Da dong barie VAO (%d do)\n", sourceTag, SERVO_IN_CLOSE_DEG);
+  ensureRfidAntennaAlive();
+}
+
+void openGateOutBarrier(const char* sourceTag) {
+  Serial.printf("%s -> MO BARIE RA (Servo %d do trong %lu ms, tam khoa quet the)\n", sourceTag, SERVO_OUT_OPEN_DEG, BARRIER_OPEN_MS);
+  servoOut.write(SERVO_OUT_OPEN_DEG);
+  delay(BARRIER_OPEN_MS);
+  servoOut.write(SERVO_OUT_CLOSE_DEG);
+  Serial.printf("%s -> Da dong barie RA (%d do)\n", sourceTag, SERVO_OUT_CLOSE_DEG);
+  ensureRfidAntennaAlive();
+}
+
+// Lắng nghe lệnh đồng bộ barie 2 chiều từ App JavaFX/Swing qua TCPGateway (CMD_OPEN_IN / CMD_OPEN_OUT).
+void handleRemoteCommands() {
+  while (client.available() > 0) {
+    String cmd = client.readStringUntil('\n');
+    cmd.trim();
+    if (cmd == "CMD_OPEN_IN") {
+      openGateInBarrier("[APP SYNC IN]");
+    } else if (cmd == "CMD_OPEN_OUT") {
+      openGateOutBarrier("[APP SYNC OUT]");
+    }
+  }
+}
+
 bool readReply(String& reply) {
   const unsigned long start = millis();
   while (millis() - start < REPLY_TIMEOUT_MS) {
@@ -145,6 +176,10 @@ bool readReply(String& reply) {
       delay(5);
     } else if (next == '\n') {
       reply.trim();
+      if (reply.startsWith("CMD_")) {
+        reply = "";
+        continue; // Bỏ qua lệnh đẩy bất đồng bộ trùng thời điểm để đọc đúng phản hồi của thẻ đang quẹt
+      }
       return true;
     } else if (reply.length() < 32) {
       reply += static_cast<char>(next);
@@ -292,10 +327,14 @@ void loop() {
     }
     client.setNoDelay(true); // tắt thuật toán Nagle để gửi gói IN/OUT/STATUS tức thì
     Serial.printf("[TCP] Da ket noi Gateway %s:%d\n", serverIP, serverPort);
+    client.print("HELLO|ESP32\n"); // Đăng ký nhận lệnh đồng bộ barie 2 chiều từ App
     if (!sendSlotStatus(true)) return;
-  } else if (millis() - lastUpdateTime >= STATUS_INTERVAL_MS) {
-    ensureRfidAntennaAlive();
-    if (!sendSlotStatus(false)) return;
+  } else {
+    handleRemoteCommands();
+    if (millis() - lastUpdateTime >= STATUS_INTERVAL_MS) {
+      ensureRfidAntennaAlive();
+      if (!sendSlotStatus(false)) return;
+    }
   }
 
   String cardID = "";
@@ -342,19 +381,9 @@ void loop() {
   Serial.println(tag + " Phan hoi Gateway: " + response);
 
   if (action == "IN" && response == "OPEN_IN") {
-    Serial.printf("%s -> MO BARIE VAO (Servo %d do trong %lu ms, tam khoa quet the)\n", tag.c_str(), SERVO_IN_OPEN_DEG, BARRIER_OPEN_MS);
-    servoIn.write(SERVO_IN_OPEN_DEG);
-    delay(BARRIER_OPEN_MS);
-    servoIn.write(SERVO_IN_CLOSE_DEG);
-    Serial.printf("%s -> Da dong barie VAO (%d do)\n", tag.c_str(), SERVO_IN_CLOSE_DEG);
-    ensureRfidAntennaAlive();
+    openGateInBarrier(tag.c_str());
   } else if (action == "OUT" && response == "OPEN_OUT") {
-    Serial.printf("%s -> MO BARIE RA (Servo %d do trong %lu ms, tam khoa quet the)\n", tag.c_str(), SERVO_OUT_OPEN_DEG, BARRIER_OPEN_MS);
-    servoOut.write(SERVO_OUT_OPEN_DEG);
-    delay(BARRIER_OPEN_MS);
-    servoOut.write(SERVO_OUT_CLOSE_DEG);
-    Serial.printf("%s -> Da dong barie RA (%d do)\n", tag.c_str(), SERVO_OUT_CLOSE_DEG);
-    ensureRfidAntennaAlive();
+    openGateOutBarrier(tag.c_str());
   } else {
     Serial.println(tag + " -> Tu choi mo cong, giu barie DONG (" + response + ")");
   }
