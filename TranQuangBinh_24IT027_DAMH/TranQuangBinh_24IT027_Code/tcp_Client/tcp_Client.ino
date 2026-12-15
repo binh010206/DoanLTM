@@ -32,6 +32,11 @@ MFRC522 mfrc522_OUT(SS_OUT_PIN, RST_OUT_PIN);
 // --- CẤU HÌNH SERVO ---
 #define SERVO_IN_PIN  25
 #define SERVO_OUT_PIN 26
+const int SERVO_IN_CLOSE_DEG  = 0;
+const int SERVO_IN_OPEN_DEG   = 90;
+// Cổng RA lắp đối xứng nên đảo chiều góc quay so với Cổng VÀO (90° đóng -> 0° mở)
+const int SERVO_OUT_CLOSE_DEG = 90;
+const int SERVO_OUT_OPEN_DEG  = 0;
 Servo servoIn;
 Servo servoOut;
 
@@ -227,11 +232,11 @@ void setup() {
   byte verOut = mfrc522_OUT.PCD_ReadRegister(MFRC522::VersionReg);
   printRfidVersion("OUT", verOut);
 
-  // Khởi tạo 2 Servo SG90 ở trạng thái đóng barie (0 độ).
+  // Khởi tạo 2 Servo SG90 ở trạng thái đóng barie.
   servoIn.attach(SERVO_IN_PIN);
   servoOut.attach(SERVO_OUT_PIN);
-  servoIn.write(0);
-  servoOut.write(0);
+  servoIn.write(SERVO_IN_CLOSE_DEG);
+  servoOut.write(SERVO_OUT_CLOSE_DEG);
 
   // Khởi tạo 3 cảm biến siêu âm HC-SR04 (GPIO 34, 35 chỉ hỗ trợ INPUT chuẩn).
   for (int i = 0; i < 3; i++) {
@@ -337,18 +342,18 @@ void loop() {
   Serial.println(tag + " Phan hoi Gateway: " + response);
 
   if (action == "IN" && response == "OPEN_IN") {
-    Serial.printf("%s -> MO BARIE VAO (Servo 90 do trong %lu ms, tam khoa quet the)\n", tag.c_str(), BARRIER_OPEN_MS);
-    servoIn.write(90);
+    Serial.printf("%s -> MO BARIE VAO (Servo %d do trong %lu ms, tam khoa quet the)\n", tag.c_str(), SERVO_IN_OPEN_DEG, BARRIER_OPEN_MS);
+    servoIn.write(SERVO_IN_OPEN_DEG);
     delay(BARRIER_OPEN_MS);
-    servoIn.write(0);
-    Serial.println(tag + " -> Da dong barie VAO (0 do)");
+    servoIn.write(SERVO_IN_CLOSE_DEG);
+    Serial.printf("%s -> Da dong barie VAO (%d do)\n", tag.c_str(), SERVO_IN_CLOSE_DEG);
     ensureRfidAntennaAlive();
   } else if (action == "OUT" && response == "OPEN_OUT") {
-    Serial.printf("%s -> MO BARIE RA (Servo 90 do trong %lu ms, tam khoa quet the)\n", tag.c_str(), BARRIER_OPEN_MS);
-    servoOut.write(90);
+    Serial.printf("%s -> MO BARIE RA (Servo %d do trong %lu ms, tam khoa quet the)\n", tag.c_str(), SERVO_OUT_OPEN_DEG, BARRIER_OPEN_MS);
+    servoOut.write(SERVO_OUT_OPEN_DEG);
     delay(BARRIER_OPEN_MS);
-    servoOut.write(0);
-    Serial.println(tag + " -> Da dong barie RA (0 do)");
+    servoOut.write(SERVO_OUT_CLOSE_DEG);
+    Serial.printf("%s -> Da dong barie RA (%d do)\n", tag.c_str(), SERVO_OUT_CLOSE_DEG);
     ensureRfidAntennaAlive();
   } else {
     Serial.println(tag + " -> Tu choi mo cong, giu barie DONG (" + response + ")");
