@@ -284,11 +284,11 @@ public class ParkingDashboard extends JFrame {
     public void triggerGateAnimation(boolean isGateIn) {
         SwingUtilities.invokeLater(() -> {
             if (isGateIn) {
-                lblGateInStatus.setText("ĐANG MỞ (3s)...");
+                lblGateInStatus.setText("ĐANG MỞ (1.5s)...");
                 lblGateInStatus.setForeground(GREEN);
                 parkingCanvas.setGateInOpen(true);
             } else {
-                lblGateOutStatus.setText("ĐANG MỞ (3s)...");
+                lblGateOutStatus.setText("ĐANG MỞ (1.5s)...");
                 lblGateOutStatus.setForeground(BLUE);
                 parkingCanvas.setGateOutOpen(true);
             }
